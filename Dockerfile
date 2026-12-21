@@ -1,13 +1,18 @@
 # syntax=docker/dockerfile:1
 
+# Grocy on the LinuxServer.io Alpine/nginx base image. Based on
+# linuxserver/docker-grocy, which LinuxServer.io deprecated on 2026-12-19.
+# The base image is still maintained by LinuxServer.io.
 FROM ghcr.io/linuxserver/baseimage-alpine-nginx:3.24
 
-# set version label
 ARG BUILD_DATE
 ARG VERSION
+# Grocy release tag, e.g. v4.8.1. The workflow always passes it.
 ARG GROCY_RELEASE
-LABEL build_version="Linuxserver.io version:- ${VERSION} Build-date:- ${BUILD_DATE}"
-LABEL maintainer="alex-phillips, homerr"
+LABEL build_version="Dinth/docker-grocy version:- ${VERSION} Build-date:- ${BUILD_DATE}"
+LABEL org.opencontainers.image.source="https://github.com/Dinth/docker-grocy"
+LABEL org.opencontainers.image.description="Grocy on the LinuxServer.io Alpine/nginx base image (continuation of the deprecated linuxserver/docker-grocy)"
+LABEL org.opencontainers.image.licenses="GPL-3.0-only"
 
 RUN \
   echo "**** install build packages ****" && \
@@ -22,18 +27,13 @@ RUN \
     php85-pdo \
     php85-pdo_sqlite \
     php85-tokenizer && \
-  apk add --no-cache --repository=http://dl-cdn.alpinelinux.org/alpine/edge/main \
-    sqlite-libs=3.55.0-r0 && \
   echo "**** configure php-fpm to pass env vars ****" && \
   sed -E -i 's/^;?clear_env ?=.*$/clear_env = no/g' /etc/php85/php-fpm.d/www.conf && \
   grep -qxF 'clear_env = no' /etc/php85/php-fpm.d/www.conf || echo 'clear_env = no' >> /etc/php85/php-fpm.d/www.conf && \
   echo "**** install grocy ****" && \
+  test -n "${GROCY_RELEASE}" && \
   mkdir -p /app/www && \
-  if [ -z ${GROCY_RELEASE+x} ]; then \
-    GROCY_RELEASE=$(curl -sX GET "https://api.github.com/repos/grocy/grocy/releases/latest" \
-    | jq -r '.tag_name'); \
-  fi && \
-  curl -o \
+  curl -fo \
     /tmp/grocy.tar.gz -L \
     "https://github.com/grocy/grocy/archive/${GROCY_RELEASE}.tar.gz" && \
   tar xf \
@@ -47,7 +47,7 @@ RUN \
   cd /app/www && \
   yarn --production && \
   yarn cache clean && \
-  printf "Linuxserver.io version: ${VERSION}\nBuild-date: ${BUILD_DATE}" > /build_version && \
+  printf "Dinth/docker-grocy version: ${VERSION}\nBuild-date: ${BUILD_DATE}" > /build_version && \
   echo "**** cleanup ****" && \
   apk del --purge \
     build-dependencies && \
